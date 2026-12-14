@@ -77,6 +77,30 @@ BIG=$(git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %
       | awk '$1=="blob" && $3 > 500000 {print $3, $4}' | sort -rn | head -5 || true)
 [ -z "$BIG" ] && ok "历史中无 >500KB 大 blob" || warn "历史存在大 blob（请确认非原典）：$BIG"
 
+# 4b. 历史 blob 实际内容审计（不只查文件名）
+echo
+echo "── 4b. 历史 blob 内容审计 ──"
+if [ -f scripts/audit_public_history.py ]; then
+  AUDIT_OUT=$(python3 scripts/audit_public_history.py 2>&1) && AUDIT_RC=0 || AUDIT_RC=$?
+  BCOUNT=$(echo "$AUDIT_OUT" | grep -oE 'BLOCKER      : [0-9]+' | grep -oE '[0-9]+' | head -1)
+  if [ "$AUDIT_RC" -eq 0 ]; then
+    ok "全历史 blob 内容扫描无 BLOCKER（扫描 $(echo "$AUDIT_OUT" | grep -oE '扫描 blob 数 : [0-9]+' | grep -oE '[0-9]+') 个 blob）"
+  else
+    bad "全历史 blob 内容扫描发现 ${BCOUNT:-?} 项 BLOCKER —— 详情：python3 scripts/audit_public_history.py"
+  fi
+else
+  warn "scripts/audit_public_history.py 缺失，跳过内容级审计"
+fi
+
+# 4c. Git 对象库健康
+echo
+echo "── 4c. Git 对象库健康 ──"
+if git fsck --full --no-reflogs >/tmp/zw_fsck.log 2>&1; then
+  ok "git fsck 无错误"
+else
+  bad "git fsck 报告问题：$(head -3 /tmp/zw_fsck.log)"
+fi
+
 # ── 5. 第三方许可 ──
 echo
 echo "── 5. 第三方资产 ──"
