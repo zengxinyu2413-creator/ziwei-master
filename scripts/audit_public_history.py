@@ -72,12 +72,23 @@ BLOCKER_RULES = [
     ("AWS密钥",               re.compile(r"AKIA[0-9A-Z]{16}"), "疑似 AWS Access Key"),
     ("密码赋值",              re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*['\"][^'\"]{8,}['\"]"),
      "疑似硬编码密码"),
+    # 私人命盘资料：报告文件名本身即说明「含出生信息 + 解读结论」，
+    # 属不可公开内容，必须阻断而非警告。
+    ("私人命盘报告", re.compile(r"report-\d{4}-\d{2}-\d{2}.*\.(md|json|txt|docx)$"),
+     "私人命盘报告（含出生信息与解读结论）"),
+    # 原始数据集分片/数据库：体量与授权均不适合入库。
+    ("数据集二进制", re.compile(r"^data/v6/(db|shards|raw)/"), "v6 数据集不应入库"),
+    # 仅匹配「路径本身」以分片后缀结尾；原文曾用 substring 匹配，
+    # 导致 .gitignore（内含 *.zst 规则）与 SHA256SUMS.txt（列出 .zst 文件名）被误判。
+    ("数据集分片",   re.compile(r"\.(zst|parquet|sqlite3?)$"), "压缩分片/数据库"),
 ]
 
+# 只应对「路径」生效的规则：若拿去匹配文件内容，会把文档中提到 *.zst、
+# data/originals/ 的正文误判为泄漏。内容扫描时必须跳过这些规则。
+PATH_ONLY_RULES = {"数据集分片", "数据集二进制", "原典路径", "私人命盘报告"}
+
 WARNING_RULES = [
-    ("私人命盘报告", re.compile(r"report-\d{4}-\d{2}-\d{2}.*\.(md|json|txt)$"),
-     "私人命盘报告文件（含出生信息与解读结论）"),
-    ("数据集二进制", re.compile(r"^data/v6/(db|shards|raw)/"), "v6 数据集不应入库"),
+    # 私人命盘报告、数据集二进制已升级为 BLOCKER（见 BLOCKER_RULES），此处不重复。
     ("数据库文件",   re.compile(r"\.(sqlite3?|db|bundle)$"), "数据库/备份包"),
     ("原典路径",     re.compile(r"^data/originals/"), "原典目录"),
 ]
@@ -166,6 +177,8 @@ def scan_history() -> dict:
 
         hit_block = False
         for name, rx, note in BLOCKER_RULES:
+            if name in PATH_ONLY_RULES:
+                continue  # 路径类规则按文件名判定，见 scan_worktree()
             m = rx.search(text)
             if m:
                 blockers.append({
@@ -193,6 +206,17 @@ def scan_history() -> dict:
                         "match": marker, "size": size,
                     })
                 break
+
+        # 路径类规则：按 blob 的真实路径判定（而非内容）
+        for name, rx, note in BLOCKER_RULES:
+            if name not in PATH_ONLY_RULES:
+                continue
+            if path and rx.search(path):
+                blockers.append({
+                    "blob": sha[:12], "path": path, "rule": name,
+                    "note": note + "（按路径判定）", "size": size,
+                })
+                hit_block = True
 
         # 大段未标记中文
         if not hit_block:
@@ -222,7 +246,13 @@ def scan_history() -> dict:
 
 def scan_worktree() -> dict:
     blockers, warnings = [], []
+    skipped = 0
     skip_dirs = {".git", "node_modules", "third_party"}
+    # 只有 HEAD 追踪的文件可能被 push；未跟踪且被 .gitignore 排除的本地缓存
+    # （如 data/v6/meta/*.zst）审计它只会产生无意义告警。
+    tracked = {
+        ln for ln in git("ls-files").decode("utf-8", "replace").splitlines() if ln
+    }
     # 审计脚本自身必然包含规则字面量（如 /Users/<user>、__LOCAL_DIR__），
     # 否则无法执行检测。排除自身以免自我误报。
     SELF = "scripts/audit_public_history.py"
@@ -237,6 +267,9 @@ def scan_worktree() -> dict:
             rel = str(fp.relative_to(ROOT))
             if rel == SELF:
                 continue
+            if rel not in tracked:
+                skipped += 1
+                continue
             try:
                 if fp.stat().st_size > 2_000_000:
                     continue
@@ -244,10 +277,16 @@ def scan_worktree() -> dict:
             except (OSError, UnicodeDecodeError):
                 continue
             for name, rx, note in BLOCKER_RULES:
+                if name in PATH_ONLY_RULES:
+                    # 路径类规则：只匹配文件名，不匹配正文
+                    if rx.search(rel):
+                        blockers.append({"file": rel, "rule": name,
+                                         "note": note + "（按路径判定）", "match": ""})
+                    continue
                 m = rx.search(text)
                 if m:
                     blockers.append({"file": rel, "rule": name, "note": note,
-                                     "match": m.group(0)[:60]})
+                                     "match": f"{len(m.group(0))} 字符（正文不输出）"})
             for name, rx, note in WARNING_RULES:
                 if rx.search(rel):
                     warnings.append({"file": rel, "rule": name, "note": note, "match": ""})
@@ -256,8 +295,9 @@ def scan_worktree() -> dict:
                 if lc and fp.stat().st_size > 3000:
                     blockers.append({"file": rel, "rule": "原典正文",
                                      "note": f"连续中文 {len(lc.group(0))} 字",
-                                     "match": lc.group(0)[:40]})
-    return {"files_scanned": True, "blockers": blockers, "warnings": warnings}
+                                     "match": f"{len(lc.group(0))} 字符（正文不输出）"})
+    return {"files_scanned": True, "blockers": blockers, "warnings": warnings,
+            "skipped_untracked": skipped}
 
 
 def main() -> int:
@@ -299,7 +339,10 @@ def main() -> int:
             seen.add(key)
             print(f"      [{b['rule']}] {b['path'] or '(无路径)'} blob={b['blob']}")
             print(f"         {b['note']}")
-            print(f"         命中: {b['match']!r}")
+            # 安全约束：绝不打印命中正文（可能是密钥/Token/私人资料）。
+            # 只输出命中长度与掩码，保留可复核性。
+            _m = b.get("match") or ""
+            print(f"         命中长度: {len(str(_m))} 字符（正文不再输出）")
         print()
 
     if hist["warnings"]:
@@ -318,13 +361,16 @@ def main() -> int:
     if args.worktree:
         wt = scan_worktree()
         print("── 当前工作区扫描 ──")
+        print(f"   审计文件 : 仅 HEAD 已追踪文件（跳过未跟踪 {wt.get('skipped_untracked', 0)} 个）")
         print(f"   BLOCKER : {len(wt['blockers'])}")
         print(f"   WARNING : {len(wt['warnings'])}")
         for b in wt["blockers"]:
             print(f"      [{b['rule']}] {b['file']} — {b['note']}")
         print()
 
-    verdict = "BLOCKED" if hist["blockers"] else "PASS"
+    # 结论必须同时覆盖历史可达 blob 与当前工作区；只看其一会漏判。
+    total_blockers = len(hist["blockers"]) + (len(wt["blockers"]) if wt else 0)
+    verdict = "BLOCKED" if total_blockers else "PASS"
     print("═" * 60)
     print(f"结论：{verdict}")
     print("═" * 60)
