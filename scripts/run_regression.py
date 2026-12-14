@@ -40,11 +40,14 @@ CASES = [
     ("7/9", "CLI 排盘出盘",
      ["npx", "tsx", "src/cli.mjs", "chart", "--date", "2000-06-15",
       "--hour", "1", "--gender", "male", "--longitude", "120"], 0, "PASS", None),
-    # v6 查询是独立脚本（不是 CLI 子命令）。无数据库时输出 status=NOT_INGESTED
-    # 并以退出码 2 明确失败 —— 不能误报为查询成功。
-    ("8/9", "v6 查询·无数据库应明确报错(预期退出码2)",
+    # v6 查询是独立脚本（不是 CLI 子命令）。无数据时必须「明确失败」，两种情形都接受：
+    #   - 缺 solar_map 映射：打印 db missing，退出码 1
+    #   - 有映射但未入库  ：输出 status=NOT_INGESTED，退出码 2
+    # 关键要求是「非零退出码 + 明确报错」，绝不能以 0 退出冒充查询成功。
+    ("8/9", "v6 查询·无数据应明确报错(退出码1或2，绝不能为0)",
      ["python3", "scripts/query_v6.py", "--date", "2000-06-15",
-      "--hour", "1", "--gender", "male"], 2, "PASS(预期失败)", None),
+      "--hour", "1", "--gender", "male"], (1, 2), "PASS(预期失败)",
+     ("NOT_INGESTED", "db missing")),
     ("9/9", "审计规则静态审查",
      ["python3", "tests/test_audit_rules.py"], 0, "PASS", None),
 ]
@@ -90,19 +93,25 @@ def main() -> int:
             rc, out, err = -2, "", f"COMMAND_NOT_FOUND: {e}"
 
         emit(f"EXIT: {rc}")
-        ok = rc == expect_rc
+        allowed = expect_rc if isinstance(expect_rc, (tuple, list)) else (expect_rc,)
+        ok = rc in allowed
         why = []
         if not ok:
-            why.append(f"期望退出码 {expect_rc}，实际 {rc}")
+            exp_txt = " 或 ".join(str(x) for x in allowed)
+            why.append(f"期望退出码 {exp_txt}，实际 {rc}")
 
         # 状态断言：防止「退出码 0 但结论错误」被误判为通过
         if expect_contains:
             blob = out + err
-            found = expect_contains in blob
-            emit(f"断言: 输出必须包含 {expect_contains} → {'满足' if found else '不满足'}")
+            # 多选断言：任一出现即满足（应对不同降级路径）
+            cands = (expect_contains if isinstance(expect_contains, (tuple, list))
+                     else (expect_contains,))
+            found = next((c for c in cands if c in blob), None)
+            emit("断言: 输出须包含 " + " 或 ".join(repr(c) for c in cands)
+                 + f" → {'满足' if found else '不满足'}")
             if not found:
                 ok = False
-                why.append(f"输出缺少 {expect_contains}")
+                why.append("输出未出现任何预期标志")
 
         emit(f"VERDICT: {'PASS' if ok else 'FAIL'}" + ("  (" + "；".join(why) + ")" if why else ""))
 
