@@ -11,7 +11,9 @@ const cases=[
 let pass=0,fail=0;
 for(const [label,y,m,d,h,g] of cases){
   try{
-    const f=buildChartFacts({year:y,month:m,day:d,birthHourBranch:h,gender:g,longitude:120});
+    // h 为时辰支索引；转钟表小时（子=0点，其余取区间中点），不传经度以免掺入真太阳时变量
+    const clockHour = h===0?0:h*2;
+    const f=buildChartFacts({year:y,month:m,day:d,clockHour,clockMinute:0,gender:g});
     const ti = h===0?0:h+1;
     const z=astro.bySolar(`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`, ti, g==='male'?'男':'女', true,'zh-CN');
     const zm=z.palaces.find((p:any)=>p.name==='命宫');

@@ -32,14 +32,35 @@ function py(script, args) {
 
 const [, , dateStr, hourStr, gender, ...rest] = process.argv;
 if (!dateStr || !hourStr || !gender) {
-  console.error('用法: node src/report.mjs 2000-06-15 6 male [--longitude=120]');
+  console.error('用法: node src/report.mjs 2000-06-15 6 male [--longitude=120] [--minute=30] [--late-zishi=next-day]');
+  console.error('  强烈建议提供 --longitude（出生地经度），否则报告标注 CLOCK_ONLY 未做真太阳时校正');
   process.exit(1);
+}
+
+const opt = {};
+for (let i = 0; i < rest.length; i++) {
+  const a = rest[i];
+  if (!a.startsWith('--')) continue;
+  const eq = a.indexOf('=');
+  if (eq > 0) opt[a.slice(2, eq)] = a.slice(eq + 1);
+  else if (rest[i + 1] && !rest[i + 1].startsWith('--')) opt[a.slice(2)] = rest[++i];
+  else opt[a.slice(2)] = true;
 }
 
 const [y, m, d] = dateStr.split('-').map(Number);
 const hc = Number(hourStr);
-const branch = hourToBranch(hc);
-const facts = buildChartFacts({ year: y, month: m, day: d, birthHourBranch: branch, gender, longitude: 120 });
+const mc = opt.minute !== undefined ? Number(opt.minute) : 0;
+// 经度必须显式提供；不提供则 CLOCK_ONLY，绝不默认 120° 冒充已校正
+const longitude = opt.longitude !== undefined && opt.longitude !== true ? Number(opt.longitude) : undefined;
+const facts = buildChartFacts({
+  year: y, month: m, day: d,
+  clockHour: hc, clockMinute: mc,
+  gender,
+  longitude,
+  lateZishi: opt['late-zishi'] !== undefined && opt['late-zishi'] !== true ? opt['late-zishi'] : undefined,
+});
+const tc = facts.input.timeCalibration;
+const branch = facts.input.birthHourBranch;
 
 const stemName = STEM[facts.lunar.yearStem];
 const L = [];
@@ -51,7 +72,10 @@ push('');
 push(`- 生成时间：${new Date().toISOString()}`);
 push(`- 排盘口径：\`${facts.caliberId}\``);
 push(`- 引擎：\`${facts.engine}\``);
-push(`- 输入：公历 ${dateStr} ${hc}:00（${B[branch]}时）× ${gender === 'male' ? '男' : '女'} × 经度 ${facts.input.longitude}`);
+push(`- 输入：公历 ${dateStr} ${String(hc).padStart(2,'0')}:${String(mc).padStart(2,'0')}（钟表时间）× ${gender === 'male' ? '男' : '女'}`);
+push(`- 时间口径：**${tc.status}**（${tc.corrected ? '已做真太阳时校正' : '未做真太阳时校正，采用钟表时间'}）`);
+push(`- 校正详情：${tc.note}`);
+push(`- 排盘实际采用：${tc.effectiveDate.year}-${tc.effectiveDate.month}-${tc.effectiveDate.day} ${B[branch]}时（时辰支索引 ${branch}）`);
 push(`- 农历：${facts.lunar.yearGanZhi}年 ${facts.lunar.month}月${facts.lunar.day}日${facts.lunar.isLeapMonth ? '（闰）' : ''}`);
 push(`- 四柱：${(facts.lunar.fourPillars ?? []).join(' ')}`);
 push(`- 五行局：${facts.wuxingJu}　命宫：${B[facts.mingGongBranch]}　身宫：${B[facts.shenGongBranch]}`);

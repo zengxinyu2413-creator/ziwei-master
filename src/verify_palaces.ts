@@ -31,7 +31,10 @@ const details: string[] = [];
 
 for (const [label, y, m, d, h, g] of cases) {
   try {
-    const f = buildChartFacts({ year: y, month: m, day: d, birthHourBranch: h, gender: g, longitude: 120 });
+    // h 为时辰支索引(0=子/1=丑/…/11=亥)，转钟表小时：子=0点，其余支取区间中点
+    const clockHour = h === 0 ? 0 : h * 2;
+    // 不传经度：本测试只验证「封装层与 iztro 内核是否一致」，不掺入真太阳时变量
+    const f = buildChartFacts({ year: y, month: m, day: d, clockHour, clockMinute: 0, gender: g });
     const ti = h === 0 ? 0 : h + 1;
     const z = astro.bySolar(`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`, ti, G(g), true, 'zh-CN');
 

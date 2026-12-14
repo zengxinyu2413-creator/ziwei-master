@@ -14,6 +14,7 @@
 import { generateChart } from '../../vendor/renhuai-lib/ziwei/algorithm';
 import { schoolStarBrightness } from '../../vendor/renhuai-lib/ziwei/school-data';
 import { SI_HUA_TABLE, STEMS, BRANCHES } from '../../vendor/renhuai-lib/ziwei/constants';
+import { calibrateTime, type LateZishiRule, type TimeCalibration } from '../time/calibrate';
 import type { ZiweiChart, Palace, Star } from '../../vendor/renhuai-lib/ziwei/types';
 
 export const CALIBER_ID = 'renhuai-mainline-v3.1';
@@ -89,7 +90,8 @@ export interface ChartFacts {
     birthHourName: string;
     gender: 'male' | 'female';
     longitude?: number;
-    timeCalibration: string;
+    /** L0 唯一时间校正的完整结果（可追溯） */
+    timeCalibration: TimeCalibration;
   };
   lunar: {
     year: number; month: number; day: number;
@@ -130,21 +132,36 @@ function pickType(stars: StarFact[], t: StarFact['type']) {
 
 /**
  * 唯一排盘入口。任何模块不得直接调用 generateChart。
- * @param opts.hourClock 可选：钟表小时（0-23）。提供时走真太阳时校正（正式口径）。
- *                       不提供则 birthHourBranch 视为已是校正后的时辰支。
+ *
+ * 时间处理：只接受「钟表时间」（可选经度），内部调用 src/time/calibrate.ts 唯一校正流程。
+ * 不接受「已算好的时辰支」，避免上游各自校正产生口径串味。
  */
 export function buildChartFacts(input: {
   year: number; month: number; day: number;
-  birthHourBranch: number;
+  /** 钟表小时 0-23 */
+  clockHour: number;
+  /** 钟表分钟 0-59，缺省 0 */
+  clockMinute?: number;
   gender: 'male' | 'female';
   longitude?: number;
+  utcOffsetMinutes?: number;
+  lateZishi?: LateZishiRule;
   leapMonth?: 'split' | 'prev-month' | 'next-month' | 'origin-month';
 }): ChartFacts {
+  // ── L0 唯一时间校正 ──────────────────────────────────────────
+  const cal = calibrateTime({
+    year: input.year, month: input.month, day: input.day,
+    clockHour: input.clockHour, clockMinute: input.clockMinute ?? 0,
+    longitude: input.longitude,
+    utcOffsetMinutes: input.utcOffsetMinutes,
+    lateZishi: input.lateZishi,
+  });
+  const birthHourBranch = cal.branch;
+
   const chart: ZiweiChart = generateChart(
     {
-      year: input.year, month: input.month, day: input.day,
-      hour: input.birthHourBranch, gender: input.gender,
-      longitude: input.longitude,
+      year: cal.effectiveDate.year, month: cal.effectiveDate.month, day: cal.effectiveDate.day,
+      hour: birthHourBranch, gender: input.gender,
     },
     { leapMonth: input.leapMonth ?? 'split' },
   );
@@ -213,11 +230,11 @@ export function buildChartFacts(input: {
     engine: ENGINE_VERSION,
     input: {
       solar: { year: input.year, month: input.month, day: input.day },
-      birthHourBranch: input.birthHourBranch,
-      birthHourName: B_NAME[input.birthHourBranch],
+      birthHourBranch,
+      birthHourName: B_NAME[birthHourBranch],
       gender: input.gender,
       longitude: input.longitude,
-      timeCalibration: 'generateChart(hour=时辰支索引)；真太阳时须由调用方先校正（见 time_calibration.md）',
+      timeCalibration: cal,
     },
     lunar: {
       year: chart.lunarInfo.lunarYear,

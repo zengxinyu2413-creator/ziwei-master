@@ -1,0 +1,256 @@
+{
+  "schema": "ziwei-master/effective-caliber@1.0",
+  "generated_at": "2026-12-14T03:05:23.584Z",
+  "generated_by": "src/audit/_caliber_runtime.ts（真实调用 generateChart 采样，非源码注释推断）",
+  "engine": {
+    "name": "renhuai-lib generateChart → iztro",
+    "version": "iztro@2.6.5",
+    "runtime": "node22/tsx"
+  },
+  "verification_method": "全部条目由运行时采样得出；确定性可重复",
+  "items": {
+    "algorithm": {
+      "effective": "iztro 内置安星算法（generateChart 不转发任何 schoolConfig）",
+      "code_path": "vendor/renhuai-lib/ziwei/algorithm.ts:507 astro.bySolar(...)",
+      "status": "VERIFIED",
+      "evidence": "generateChart 函数体全文 grep 'schoolConfig|gengYearSihua|jiekongSchool|kuiyueSchool|tianmaSchool|lateZishi|brightnessSchool' 结果为空 → 参数未被读取",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "SCHOOL_DEFAULT_CONFIG 的 10 项流派开关仅 leapMonth 生效，其余 9 项为死配置"
+    },
+    "brightness": {
+      "effective": "QS（《斗数全书》）",
+      "code_path": "vendor/renhuai-lib/ziwei/algorithm.ts: currentBrightSchool='QS'，盘上 brightnessRaw 由 schoolStarBrightness(name,branch,'QS') 写入",
+      "status": "VERIFIED",
+      "evidence": "14 颗主星抽样：与 QS 表一致 14/14，与 ZZ 表一致 10/14，与 XD1 一致 13/14",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "盘上同时保留 brightnessRaw（庙旺得利平不闲陷 原始档）与 brightness（3 档粗化 bright/normal/dim）。build_facts 另存 brightnessZZ 字段供对照，但正式值用 QS",
+      "discrepancy_found": "build_facts.ts 常量 BRIGHTNESS_SCHOOL='QS' 与 caliber_profile.json 声称的『中州派 ZZ 5档』矛盾 → 以运行结果为准=QS，caliber_profile 已标记待修正"
+    },
+    "mutagens_natal": {
+      "effective": "SI_HUA_TABLE（数字索引 0-9 对应十天干）",
+      "code_path": "vendor/renhuai-lib/ziwei/constants.ts",
+      "status": "VERIFIED",
+      "evidence": "逐干抽取实际命盘，盘面上化禄/权/科/忌四星与 SI_HUA_TABLE 完全对应（10/10 年盘一致）",
+      "zhongzhou_status": "PARTIAL",
+      "detail": [
+        {
+          "stem": "甲",
+          "luck_禄": "廉贞",
+          "power_权": "破军",
+          "flourish_科": "武曲",
+          "obstacle_忌": "太阳",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        },
+        {
+          "stem": "乙",
+          "luck_禄": "天机",
+          "power_权": "天梁",
+          "flourish_科": "紫微",
+          "obstacle_忌": "太阴",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        },
+        {
+          "stem": "丙",
+          "luck_禄": "天同",
+          "power_权": "天机",
+          "flourish_科": "文昌",
+          "obstacle_忌": "廉贞",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        },
+        {
+          "stem": "丁",
+          "luck_禄": "太阴",
+          "power_权": "天同",
+          "flourish_科": "天机",
+          "obstacle_忌": "巨门",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        },
+        {
+          "stem": "戊",
+          "luck_禄": "贪狼",
+          "power_权": "太阴",
+          "flourish_科": "右弼",
+          "obstacle_忌": "天机",
+          "zhongzhou_target_禄权科忌": [
+            "贪狼",
+            "太阴",
+            "太阳",
+            "天机"
+          ],
+          "status": "CONFLICT",
+          "note": "科曜不符：实际=右弼，中州派待核验口径=太阳（辅弼不化科争议）"
+        },
+        {
+          "stem": "己",
+          "luck_禄": "武曲",
+          "power_权": "贪狼",
+          "flourish_科": "天梁",
+          "obstacle_忌": "文曲",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        },
+        {
+          "stem": "庚",
+          "luck_禄": "太阳",
+          "power_权": "武曲",
+          "flourish_科": "太阴",
+          "obstacle_忌": "天同",
+          "zhongzhou_target_禄权科忌": [
+            "太阳",
+            "武曲",
+            "天府",
+            "天同"
+          ],
+          "status": "CONFLICT",
+          "note": "科曜不符：实际=太阴，中州派待核验口径=天府（辅弼不化科争议）"
+        },
+        {
+          "stem": "辛",
+          "luck_禄": "巨门",
+          "power_权": "太阳",
+          "flourish_科": "文曲",
+          "obstacle_忌": "文昌",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        },
+        {
+          "stem": "壬",
+          "luck_禄": "天梁",
+          "power_权": "紫微",
+          "flourish_科": "左辅",
+          "obstacle_忌": "武曲",
+          "zhongzhou_target_禄权科忌": [
+            "天梁",
+            "紫微",
+            "天府",
+            "武曲"
+          ],
+          "status": "CONFLICT",
+          "note": "科曜不符：实际=左辅，中州派待核验口径=天府（辅弼不化科争议）"
+        },
+        {
+          "stem": "癸",
+          "luck_禄": "破军",
+          "power_权": "巨门",
+          "flourish_科": "太阴",
+          "obstacle_忌": "贪狼",
+          "zhongzhou_target_禄权科忌": null,
+          "status": "PENDING_ORIGINAL_VERIFY",
+          "note": "中州派原典未取得；lu/quan/ji 与通行体系一致，科曜待原典确认"
+        }
+      ],
+      "note": "戊/庚/壬三干科曜与王亭之『辅弼不化科』主张冲突，其余七干待原典核验"
+    },
+    "mutagens_horoscope": {
+      "effective": "未实现独立运限四化",
+      "code_path": "daXians 仅含 startAge/endAge/palaceBranch/palaceName，无四化字段",
+      "status": "UNKNOWN",
+      "evidence": "generateChart 返回 daXians[i] 键为 startAge,endAge,palaceBranch,palaceName；无 horoscope() 方法",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "大限/流年四化目前在事实层缺失，需在 M2.2 补齐；当前不得声称运限四化已按中州派计算"
+    },
+    "leap_month": {
+      "effective": "split（闰月前半归本月、后半归下月；第十六日起切换）",
+      "code_path": "algorithm.ts:507 → iztro bySolar(fixLeap=true)",
+      "status": "VERIFIED",
+      "evidence": "2020 闰四月：05-23~06-06 命宫戌，06-07 起命宫亥；分界与『十五/十六』一致",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "月中分界口径已实证生效。此前 split==next-month 的判断是取样点落在闰月上半月且对照年份错位所致的误判，已由逐日扫描推翻"
+    },
+    "late_zishi": {
+      "effective": "next-day（晚子时视为次日）",
+      "code_path": "src/time/calibrate.ts resolveZiweiDayOffset(solar,'next-day') → shiftGregorianDate",
+      "status": "VERIFIED",
+      "evidence": "M2.1 新增统一时间层测试覆盖 23:00 / 23:59 / 00:00 边界",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "M2.1 前 CLI 计算的 lateZi 从未传入引擎，属真实缺陷，已修复"
+    },
+    "true_solar_time": {
+      "effective": "M2.1 前：未启用（经度传入 generateChart 后被忽略）",
+      "after_fix": "经度 + 均时差（NOAA 近似）→ 真太阳时；未提供经度则标注 CLOCK_ONLY",
+      "code_path": "src/time/calibrate.ts → vendor true-solar-time.ts calculateTrueSolarTime",
+      "status": "VERIFIED",
+      "evidence": "M2.1 前 grep 'true-solar-time' src/ 为空 → 模块存在但零调用；现已接线并有测试",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "修复前存在『假校正』：build_facts 把 longitude 传给 generateChart，而 generateChart 不读取该字段"
+    },
+    "dst": {
+      "effective": "只提示，不自动减 1 小时",
+      "code_path": "vendor dst-cn.ts isChinaDST（1935-1991，36 年）",
+      "status": "VERIFIED",
+      "evidence": "XLS_CN 表 36 年；1988=4/10-9/11，1991=4/14-9/15 与通行表一致",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "上游刻意设计：无法判断用户报的是夏令时读数还是已换算标准时，故只告知。本项目沿用该策略并在校正结果中显式标注"
+    },
+    "huo_ling_tianma_kong": {
+      "effective": "iztro 内置安星规则（火铃按年支三合起、天马按三合、地空劫按年支）",
+      "code_path": "iztro 内核；generateChart 无相关开关生效",
+      "status": "VERIFIED",
+      "evidence": "2000-06-15 午时实测：火星→夫妻(申)、铃星→命宫(戌)、天马→夫妻(申)、地空→迁移(辰)、地劫→财帛(午)",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "安星结果确定可复现；是否符合王亭之『火铃起例』『截空旬空』口径未核验"
+    },
+    "year_divide": {
+      "effective": "normal（农历正月初一换年）",
+      "code_path": "algorithm.ts astro.config({yearDivide:'normal'}) 模块级副作用",
+      "status": "VERIFIED",
+      "evidence": "astro.config 在模块加载时写入；盘上 lunarInfo.yearStem 按农历年取",
+      "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
+      "note": "与节气四柱分开处理（fourPillars 用 getEightChar 立春精确换年），两套并存且已分离"
+    },
+    "solar_map_basis": {
+      "effective": "v6.0 数据集口径未知（源自官方 solar_map.json）",
+      "status": "UNKNOWN",
+      "zhongzhou_status": "UNKNOWN",
+      "note": "v6.0 生成口径无法从公开数据确认，按 UNKNOWN 处理；B 轨结论一律不得进入 A 轨正式结论"
+    }
+  },
+  "summary": {
+    "verified": [
+      "algorithm",
+      "brightness",
+      "mutagens_natal",
+      "leap_month",
+      "late_zishi",
+      "true_solar_time",
+      "dst",
+      "huo_ling_tianma_kong",
+      "year_divide"
+    ],
+    "partial": [
+      "mutagens_natal(戊/庚/壬科曜冲突)"
+    ],
+    "unknown": [
+      "mutagens_horoscope",
+      "solar_map_basis"
+    ],
+    "conflicts": [
+      {
+        "item": "mutagens 戊",
+        "actual": "右弼化科",
+        "zhongzhou_claimed": "太阳化科"
+      },
+      {
+        "item": "mutagens 庚",
+        "actual": "太阴化科",
+        "zhongzhou_claimed": "天府化科"
+      },
+      {
+        "item": "mutagens 壬",
+        "actual": "左辅化科",
+        "zhongzhou_claimed": "天府化科"
+      }
+    ],
+    "hard_finding": "caliber_profile.json 将 A 轨登记为『中州派 ZZ 5档』与运行事实不符；实际 brightness=QS，mutagens=通行派。未改标签掩盖，改为如实登记。"
+  }
+}

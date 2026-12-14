@@ -55,26 +55,30 @@ function die(msg) { console.error(`ERROR: ${msg}`); process.exit(1); }
 function makeFacts(o) {
   need(o, ['date', 'gender']);
   const [y, m, d] = String(o.date).split('-').map(Number);
-  let branch, lateZi = false, hourClock = null;
-  if (o.hour !== undefined) {
-    hourClock = Number(o.hour);
-    ({ branch, lateZi } = hourToBranch(hourClock));
-  } else if (o.branch !== undefined) {
-    branch = Number(o.branch);
-  } else die('需要 --hour（钟表小时 0-23）或 --branch（时辰支索引 0-11）');
-  return { facts: buildChartFacts({
-      year: y, month: m, day: d, birthHourBranch: branch,
+  if (o.hour === undefined) die('需要 --hour（出生钟表小时 0-23），可选 --minute 分钟');
+  const clockHour = Number(o.hour);
+  const clockMinute = o.minute !== undefined ? Number(o.minute) : 0;
+
+  // 经度必须由用户显式提供；不提供则明确为 CLOCK_ONLY，绝不默认 120° 冒充已校正
+  const longitude = o.longitude !== undefined && o.longitude !== true ? Number(o.longitude) : undefined;
+
+  return {
+    facts: buildChartFacts({
+      year: y, month: m, day: d,
+      clockHour, clockMinute,
       gender: String(o.gender).toLowerCase(),
-      longitude: o.longitude ? Number(o.longitude) : 120,
-    }), branch, lateZi, hourClock };
+      longitude,
+      utcOffsetMinutes: o.utcOffset !== undefined && o.utcOffset !== true ? Number(o.utcOffset) : undefined,
+      lateZishi: o.lateZishi !== undefined && o.lateZishi !== true ? String(o.lateZishi) : undefined,
+    }),
+    clockHour, clockMinute, longitude,
+  };
 }
 
 const cmds = {
   chart(o) {
-    const { facts, branch, hourClock } = makeFacts(o);
-    facts.input.timeCalibration = hourClock !== null
-      ? `钟表 ${hourClock}:00 → ${B[branch]}时（真太阳时校正未启用；经度 ${facts.input.longitude}）`
-      : `${B[branch]}时（直接指定时辰支）`;
+    const { facts } = makeFacts(o);
+    // 时间校正说明由 L0 层生成，此处不再覆写（避免两处口径漂移）
     if (o.json !== false) console.log(JSON.stringify(facts, null, 1));
     return facts;
   },
