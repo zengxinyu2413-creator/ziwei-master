@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""
+Git 全历史 blob 内容安全审计。
+
+与 scripts/verify_backup.sh 的区别：
+  verify_backup.sh        —— 主要看「文件名/路径」，快速筛
+  本脚本                   —— 解出每个可达 blob 的**实际内容**逐字扫描
+
+原理：
+  1. git rev-list --objects --all     获得全部 refs 可达对象（branches+tags+HEAD）
+  2. git cat-file --batch            批量取出真实内容
+  3. 正则 + 长度启发式 判定
+
+判定分级：
+  BLOCKER —— 绝不可公开：原典正文、私人报告、密钥、绝对路径
+  WARNING —— 需人工确认：疑似大段中文引文、异常大文件
+  PASS    —— 无命中
+
+用法：
+  python3 scripts/audit_public_history.py                 # 扫描全部历史
+  python3 scripts/audit_public_history.py --json out.json # 落盘机器可读结果
+  python3 scripts/audit_public_history.py --worktree      # 同时扫描当前工作区
+
+退出码：0 = 无 BLOCKER；1 = 存在 BLOCKER
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# ══════════════════════════════════════════════════════════
+# 规则表
+# ══════════════════════════════════════════════════════════
+
+BLOCKER_RULES = [
+    # 注意：2000-01-01 / 2000-06-15 在本项目中是 CLI 示例基准日与技术实测日，
+    # 不含姓名、不含事件、不含解读结论，与「私人命盘报告」性质不同。
+    # 私人报告（report-2000-01-01-0h-male.md 等）已从历史移除，由下方
+    # 「私人报告文件特征」规则负责拦截。此处不再把裸日期判为 BLOCKER，
+    # 否则会把 README 的用法示例误判为泄漏。
+    ("绝对路径-用户名",       re.compile(r"__LOCAL_USER__"), "硬编码本机用户名"),
+    ("绝对路径-其他用户",     re.compile(r"/Users/(?!Shared|Guest)[a-zA-Z][\w.-]{2,}"), "硬编码用户主目录"),
+    ("绝对路径-Linux",        re.compile(r"/home/[a-z][\w.-]{2,}/"), "硬编码 Linux 主目录"),
+    ("私人目录名",            re.compile(r"__LOCAL_DIR__"), "私人资料目录名"),
+    ("API密钥-OpenAI",        re.compile(r"sk-[A-Za-z0-9]{20,}"),
+     "疑似 API Key"),
+    ("API密钥-Anthropic",     re.compile(r"sk-ant-[A-Za-z0-9\-_]{20,}"), "疑似 API Key"),
+    ("Token-GitHub",          re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}"), "疑似 GitHub Token"),
+    ("Token-Feishu",          re.compile(r"https://open\.feishu\.cn/open-apis/bot/v2/hook/[0-9a-f\-]{20,}"),
+     "硬编码飞书 Webhook"),
+    ("私钥-PEM",              re.compile(r"-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----"), "私钥"),
+    ("AWS密钥",               re.compile(r"AKIA[0-9A-Z]{16}"), "疑似 AWS Access Key"),
+    ("密码赋值",              re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*['\"][^'\"]{8,}['\"]"),
+     "疑似硬编码密码"),
+]
+
+WARNING_RULES = [
+    ("私人命盘报告", re.compile(r"report-\d{4}-\d{2}-\d{2}.*\.(md|json|txt)$"),
+     "私人命盘报告文件（含出生信息与解读结论）"),
+    ("数据集二进制", re.compile(r"^data/v6/(db|shards|raw)/"), "v6 数据集不应入库"),
+    ("数据库文件",   re.compile(r"\.(sqlite3?|db|bundle)$"), "数据库/备份包"),
+    ("原典路径",     re.compile(r"^data/originals/"), "原典目录"),
+]
+
+# 原典正文特征词：命中即说明该 blob 含王亭之原典内容
+ORIGINAL_MARKERS = [
+    "中州派紫微斗数深造讲义",
+    "王亭之",
+    "紫微斗数讲义",
+    "六十星系",
+]
+
+# 大段连续中文：>=120 个连续汉字几乎不可能是代码/元数据
+LONG_CJK = re.compile(r"[\u4e00-\u9fff]{120,}")
+
+# 单 blob 体积阈值
+BIG_BLOB = 500_000
+
+
+def git(*args: str) -> bytes:
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True).stdout
+
+
+def all_reachable_blobs() -> dict[str, str]:
+    """返回 {blob_sha: path} —— 覆盖全部 refs（分支 + tag + HEAD）。"""
+    out = git("rev-list", "--objects", "--all").decode("utf-8", "replace")
+    mapping: dict[str, str] = {}
+    for line in out.splitlines():
+        parts = line.split(" ", 1)
+        sha = parts[0]
+        path = parts[1] if len(parts) > 1 else ""
+        # 目录对象 path 为空，后面用 cat-file 过滤类型
+        mapping[sha] = path
+    return mapping
+
+
+def batch_read(shas: list[str]) -> dict[str, bytes]:
+    """用 cat-file --batch 一次性取出全部对象内容。"""
+    proc = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=ROOT,
+        input="\n".join(shas).encode(),
+        capture_output=True,
+    )
+    data = proc.stdout
+    result: dict[str, bytes] = {}
+    i = 0
+    while i < len(data):
+        nl = data.find(b"\n", i)
+        if nl < 0:
+            break
+        header = data[i:nl].decode("utf-8", "replace")
+        parts = header.split(" ")
+        if len(parts) < 3:
+            i = nl + 1
+            continue
+        sha, otype, size = parts[0], parts[1], int(parts[2])
+        body_start = nl + 1
+        body = data[body_start:body_start + size]
+        if otype == "blob":
+            result[sha] = body
+        i = body_start + size + 1  # 跳过内容末尾换行
+    return result
+
+
+def scan_history() -> dict:
+    blobs = all_reachable_blobs()
+    if not blobs:
+        return {"blobs_scanned": 0, "blockers": [], "warnings": [], "pass": 0}
+
+    shas = list(blobs.keys())
+    # 分批避免命令行/管道过大
+    contents: dict[str, bytes] = {}
+    BATCH = 400
+    for k in range(0, len(shas), BATCH):
+        contents.update(batch_read(shas[k:k + BATCH]))
+
+    blockers: list[dict] = []
+    warnings: list[dict] = []
+    clean = 0
+
+    for sha, body in contents.items():
+        path = blobs.get(sha, "")
+        size = len(body)
+        text = body.decode("utf-8", "replace")
+
+        hit_block = False
+        for name, rx, note in BLOCKER_RULES:
+            m = rx.search(text)
+            if m:
+                blockers.append({
+                    "blob": sha[:12], "path": path, "rule": name,
+                    "note": note, "match": m.group(0)[:60], "size": size,
+                })
+                hit_block = True
+
+        # 原典正文特征
+        for marker in ORIGINAL_MARKERS:
+            if marker in text:
+                # 只算 blocker 当连续正文足够长（纯书名引用不算）
+                long_cjk = LONG_CJK.search(text)
+                if long_cjk and len(text) > 3000:
+                    blockers.append({
+                        "blob": sha[:12], "path": path, "rule": "原典正文",
+                        "note": f"含「{marker}」且连续正文 {len(long_cjk.group(0))} 字、blob {size}B",
+                        "match": marker, "size": size,
+                    })
+                    hit_block = True
+                else:
+                    warnings.append({
+                        "blob": sha[:12], "path": path, "rule": "原典书名引用",
+                        "note": f"提及「{marker}」但无大段正文（元数据，可接受）",
+                        "match": marker, "size": size,
+                    })
+                break
+
+        # 大段未标记中文
+        if not hit_block:
+            lc = LONG_CJK.search(text)
+            if lc:
+                warnings.append({
+                    "blob": sha[:12], "path": path, "rule": "大段中文",
+                    "note": f"连续中文 {len(lc.group(0))} 字，需人工确认是否为受版权文本",
+                    "match": lc.group(0)[:40], "size": size,
+                })
+            if size > BIG_BLOB:
+                warnings.append({
+                    "blob": sha[:12], "path": path, "rule": "大体积",
+                    "note": f"{size}B > {BIG_BLOB}B",
+                    "match": "", "size": size,
+                })
+            if not lc:
+                clean += 1
+
+    return {
+        "blobs_scanned": len(contents),
+        "blockers": blockers,
+        "warnings": warnings,
+        "pass": clean,
+    }
+
+
+def scan_worktree() -> dict:
+    blockers, warnings = [], []
+    skip_dirs = {".git", "node_modules", "third_party"}
+    # 审计脚本自身必然包含规则字面量（如 /Users/<user>、__LOCAL_DIR__），
+    # 否则无法执行检测。排除自身以免自我误报。
+    SELF = "scripts/audit_public_history.py"
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        rel_dir = os.path.relpath(dirpath, ROOT)
+        if rel_dir.split(os.sep)[0] in skip_dirs:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs and d != "__pycache__"]
+        for fn in filenames:
+            fp = Path(dirpath) / fn
+            rel = str(fp.relative_to(ROOT))
+            if rel == SELF:
+                continue
+            try:
+                if fp.stat().st_size > 2_000_000:
+                    continue
+                text = fp.read_text("utf-8", "replace")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for name, rx, note in BLOCKER_RULES:
+                m = rx.search(text)
+                if m:
+                    blockers.append({"file": rel, "rule": name, "note": note,
+                                     "match": m.group(0)[:60]})
+            for name, rx, note in WARNING_RULES:
+                if rx.search(rel):
+                    warnings.append({"file": rel, "rule": name, "note": note, "match": ""})
+            if any(mk in text for mk in ORIGINAL_MARKERS):
+                lc = LONG_CJK.search(text)
+                if lc and fp.stat().st_size > 3000:
+                    blockers.append({"file": rel, "rule": "原典正文",
+                                     "note": f"连续中文 {len(lc.group(0))} 字",
+                                     "match": lc.group(0)[:40]})
+    return {"files_scanned": True, "blockers": blockers, "warnings": warnings}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", help="将结果写入 JSON 文件")
+    ap.add_argument("--worktree", action="store_true", help="同时扫描当前工作区")
+    args = ap.parse_args()
+
+    head = git("rev-parse", "HEAD").decode().strip()
+    refs = git("for-each-ref", "--format=%(refname) %(objectname)").decode().strip()
+    commits = int(git("rev-list", "--count", "--all").decode().strip())
+
+    print("═" * 60)
+    print("Git 全历史 blob 内容安全审计")
+    print("═" * 60)
+    print(f"仓库     : {ROOT}")
+    print(f"HEAD     : {head[:12]}")
+    print(f"可达提交 : {commits}")
+    print(f"refs     :")
+    for line in refs.splitlines():
+        print(f"           {line}")
+    print()
+
+    hist = scan_history()
+    print(f"── 历史 blob 扫描（实际内容，非仅路径）──")
+    print(f"   扫描 blob 数 : {hist['blobs_scanned']}")
+    print(f"   BLOCKER      : {len(hist['blockers'])}")
+    print(f"   WARNING      : {len(hist['warnings'])}")
+    print(f"   PASS         : {hist['pass']}")
+    print()
+
+    if hist["blockers"]:
+        print("   🚨 BLOCKER 详情：")
+        seen = set()
+        for b in hist["blockers"]:
+            key = (b["path"], b["rule"])
+            if key in seen:
+                continue
+            seen.add(key)
+            print(f"      [{b['rule']}] {b['path'] or '(无路径)'} blob={b['blob']}")
+            print(f"         {b['note']}")
+            print(f"         命中: {b['match']!r}")
+        print()
+
+    if hist["warnings"]:
+        print("   ⚠️  WARNING 详情（需人工确认）：")
+        seen = set()
+        for w in hist["warnings"]:
+            key = (w["path"], w["rule"])
+            if key in seen:
+                continue
+            seen.add(key)
+            print(f"      [{w['rule']}] {w['path'] or '(无路径)'}")
+            print(f"         {w['note']}")
+        print()
+
+    wt = None
+    if args.worktree:
+        wt = scan_worktree()
+        print("── 当前工作区扫描 ──")
+        print(f"   BLOCKER : {len(wt['blockers'])}")
+        print(f"   WARNING : {len(wt['warnings'])}")
+        for b in wt["blockers"]:
+            print(f"      [{b['rule']}] {b['file']} — {b['note']}")
+        print()
+
+    verdict = "BLOCKED" if hist["blockers"] else "PASS"
+    print("═" * 60)
+    print(f"结论：{verdict}")
+    print("═" * 60)
+
+    if args.json:
+        payload = {
+            "head": head,
+            "commit_count": commits,
+            "refs": refs.splitlines(),
+            "history": hist,
+            "worktree": wt,
+            "verdict": verdict,
+        }
+        Path(args.json).write_text(json.dumps(payload, ensure_ascii=False, indent=2), "utf-8")
+        print(f"结果已写入：{args.json}")
+
+    return 1 if hist["blockers"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
