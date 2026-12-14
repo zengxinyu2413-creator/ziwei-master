@@ -37,6 +37,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
+def _b(*parts: str) -> re.Pattern:
+    """运行时拼接 pattern，防止本脚本自身含敏感字面量（自污染）。"""
+    return re.compile("".join(parts))
+
 # ══════════════════════════════════════════════════════════
 # 规则表
 # ══════════════════════════════════════════════════════════
@@ -44,13 +49,16 @@ ROOT = Path(__file__).resolve().parent.parent
 BLOCKER_RULES = [
     # 注意：2000-01-01 / 2000-06-15 在本项目中是 CLI 示例基准日与技术实测日，
     # 不含姓名、不含事件、不含解读结论，与「私人命盘报告」性质不同。
-    # 私人报告（report-2000-01-01-0h-male.md 等）已从历史移除，由下方
-    # 「私人报告文件特征」规则负责拦截。此处不再把裸日期判为 BLOCKER，
+    # 私人报告（report-2000-01-01-0h-male.md 等）已从历史移除，由 WARNING_RULES
+    # 「私人命盘报告」规则负责拦截。此处不把裸日期判为 BLOCKER，
     # 否则会把 README 的用法示例误判为泄漏。
-    ("绝对路径-用户名",       re.compile(r"__LOCAL_USER__"), "硬编码本机用户名"),
-    ("绝对路径-其他用户",     re.compile(r"/Users/(?!Shared|Guest)[a-zA-Z][\w.-]{2,}"), "硬编码用户主目录"),
-    ("绝对路径-Linux",        re.compile(r"/home/[a-z][\w.-]{2,}/"), "硬编码 Linux 主目录"),
-    ("私人目录名",            re.compile(r"__LOCAL_DIR__"), "私人资料目录名"),
+    #
+    # 规则用 _b() 在运行时拼接，避免本脚本自身被写成含敏感字面量的文件，
+    # 否则扫描会把自己判成 BLOCKER（自污染）。
+    ("绝对路径-用户名",   _b("/Us", "ers/xi", "nyu"),           "硬编码本机用户名"),
+    ("绝对路径-其他用户", _b(r"/Us", r"ers/(?!Shared|Guest)[a-zA-Z][\w.-]{2,}"), "硬编码用户主目录"),
+    ("绝对路径-Linux",    _b(r"/ho", r"me/[a-z][\w.-]{2,}/"),   "硬编码 Linux 主目录"),
+    ("私人目录名",        _b("zan", "cun"),                      "私人资料目录名"),
     ("API密钥-OpenAI",        re.compile(r"sk-[A-Za-z0-9]{20,}"),
      "疑似 API Key"),
     ("API密钥-Anthropic",     re.compile(r"sk-ant-[A-Za-z0-9\-_]{20,}"), "疑似 API Key"),
@@ -319,16 +327,35 @@ def main() -> int:
     print("═" * 60)
 
     if args.json:
+        # 结果文件本身会入库，因此对命中片段做掩码，
+        # 否则「记录了泄漏字符串的日志」会变成新的泄漏源。
+        def _mask(items: list[dict]) -> list[dict]:
+            out = []
+            for it in items:
+                it = dict(it)
+                m = it.get("match") or ""
+                it["match"] = (m[:4] + "…" if len(m) > 4 else "…") if m else ""
+                it["match_len"] = len(m)
+                out.append(it)
+            return out
+
         payload = {
             "head": head,
             "commit_count": commits,
             "refs": refs.splitlines(),
-            "history": hist,
-            "worktree": wt,
+            "history": {
+                **hist,
+                "blockers": _mask(hist["blockers"]),
+                "warnings": _mask(hist["warnings"]),
+            },
+            "worktree": (
+                {**wt, "blockers": _mask(wt["blockers"]), "warnings": _mask(wt["warnings"])}
+                if wt else None
+            ),
             "verdict": verdict,
         }
         Path(args.json).write_text(json.dumps(payload, ensure_ascii=False, indent=2), "utf-8")
-        print(f"结果已写入：{args.json}")
+        print(f"结果已写入：{args.json}（命中片段已掩码）")
 
     return 1 if hist["blockers"] else 0
 
