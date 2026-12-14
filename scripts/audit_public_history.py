@@ -65,7 +65,10 @@ BLOCKER_RULES = [
     ("Token-GitHub",          re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}"), "疑似 GitHub Token"),
     ("Token-Feishu",          re.compile(r"https://open\.feishu\.cn/open-apis/bot/v2/hook/[0-9a-f\-]{20,}"),
      "硬编码飞书 Webhook"),
-    ("私钥-PEM",              re.compile(r"-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----"), "私钥"),
+    # PEM 私钥：必须同时出现 BEGIN 行与足够长度的 base64 密钥体。
+    # 仅匹配 "-----BEGIN ... PRIVATE KEY-----" 会把「检测规则本身」
+    # （文档、审计脚本正则）误判为泄漏，因此收紧为需要 64+ 位密钥体。
+    ("私钥-PEM",              re.compile(r"-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=\r\n]{64,}"), "私钥"),
     ("AWS密钥",               re.compile(r"AKIA[0-9A-Z]{16}"), "疑似 AWS Access Key"),
     ("密码赋值",              re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*['\"][^'\"]{8,}['\"]"),
      "疑似硬编码密码"),
