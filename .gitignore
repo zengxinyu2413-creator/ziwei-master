@@ -1,6 +1,69 @@
+# ═══════════════════════════════════════════════════════════
+# ZiWei Master — .gitignore
+# 原则：私人资料、受版权保护的原典正文、大规模数据集一律不入库
+# ═══════════════════════════════════════════════════════════
+
+# ── 依赖 ──
 node_modules/
-data/v6/shards/
+.pnpm-store/
+
+# ── v6.0 数据集（CC BY 4.0，体量过大，绝不入库）──
 data/v6/db/
-.tmp/
-*.log
+data/v6/shards/
+data/v6/raw/
+data/v6/*.sqlite
+*.sqlite
+*.sqlite3
+*.db
+
+# ── 原典正文（受著作权保护，须自行取得）──
+data/originals/
+*.docx
+*.pdf
+*.epub
+*.mobi
+# 但允许原典元数据与检索清单
+!data/originals_manifest.json
+
+# ── 私人命盘与出生资料 ──
+reports/report-*.md
+reports/private/
+data/private/
+*.birth.json
+
+# ── 环境与认证 ──
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.*
+
+# ── 临时与缓存 ──
+/tmp/
+*.log.tmp
+__pycache__/
+*.py[cod]
 .DS_Store
+.idea/
+.vscode/
+*.swp
+
+# ── 测试中间产物 ──
+tests/standards.json.local
+coverage/
+.nyc_output/
+
+# ── 备份与恢复包（含私人数据，绝不入库）──
+*.bundle
+*.tar.gz
+*.zip
+!third_party/**/*.zip
+
+# ── 内部审计材料（不公开）──
+PUBLIC_GITHUB_PREFLIGHT_REPORT.md
+PUBLIC_GITHUB_RELEASE_CANDIDATE.md
+
+# v6 索引文件（可从官方数据集重新生成）
+data/v6/meta/*.zst

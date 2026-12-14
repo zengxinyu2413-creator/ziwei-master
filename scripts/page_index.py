@@ -5,9 +5,22 @@
       因此可按 sectPr 顺序重建真实页码，不需要渲染器。
       这是取得可引用页码的唯一可靠途径（PAGE 域是动态的，不在文本里）。
 """
-import zipfile, re, json, sys
+import zipfile, re, json, sys, os
 
-DOCX = "__ORIGINALS_DIR__/王亭之-中州派紫微斗数深造讲义（全）.docx"
+# 原典路径通过环境变量提供；原典正文因著作权不随仓库分发，须自备。
+_HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ORIG = os.environ.get("ZIWEI_ORIGINALS_DIR", os.path.join(_HERE, "data", "originals"))
+DOCX = os.environ.get(
+    "ZIWEI_DOCX",
+    os.path.join(_ORIG, "王亭之-中州派紫微斗数深造讲义（全）.docx"),
+)
+
+if not os.path.exists(DOCX):
+    sys.exit(
+        f"原典 DOCX 未找到：{DOCX}\n"
+        "请设置环境变量 ZIWEI_ORIGINALS_DIR 或 ZIWEI_DOCX。\n"
+        "原典正文不随本仓库分发（著作权原因），需自行取得。"
+    )
 
 
 def build():
@@ -55,8 +68,10 @@ if __name__ == "__main__":
     print("text chars:", len(text))
     print("page marks:", len(index))
     print("page range:", index[0][1], "->", index[-1][1])
-    json.dump({"index": index}, open("/tmp/page_index.json", "w"))
-    open("/tmp/corpus_paged.txt", "w").write(text)
+    idx_out = os.environ.get("ZIWEI_PAGE_INDEX", "/tmp/page_index.json")
+    txt_out = os.environ.get("ZIWEI_PAGED_TXT", "/tmp/corpus_paged.txt")
+    json.dump({"index": index}, open(idx_out, "w"))
+    open(txt_out, "w").write(text)
     # 抽样验证四化锚点页码
     for kw in ["太阳(戊干化科)", "天府(壬干化科)", "天府(庚干化科)", "天机(戊干化忌)"]:
         i = text.find(kw)

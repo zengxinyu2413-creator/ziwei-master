@@ -6,8 +6,8 @@ L3 口径过滤与规则竞争：B 轨（v6.0）内容按 A 轨口径降级/放�
 本模块只做「标记」，不改原文本、不推断缺失口径。
 
 用法：
-  python3 caliber_gate.py --year-stem 庚 --content-text "..."   # 判定单段
-  python3 caliber_gate.py --chart-facts f.json --v6 v6.json      # 整盘判定
+  python3 caliber_gate.py --year-stem 庚 --text "..."            # 判定单段
+  python3 caliber_gate.py --year-stem 庚 --v6 v6.json            # 整盘判定
 """
 import argparse, json, os, re, sys
 

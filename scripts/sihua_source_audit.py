@@ -13,12 +13,31 @@ M2.1.1 十天干四化原典证据复核（严格版）
   C        对其他流派引用/讨论                                —— 单独标记
   D        整理、推断                                          —— 不作规则
 """
-import json, re, sys
+import json, re, sys, os
+from pathlib import Path
 
-PAGED = "/tmp/corpus_paged.txt"
-IDX = json.load(open("/tmp/page_index.json"))["index"]
-LIUSHI = open("__LOCAL_USER__/projects/ziwei-master/data/originals/王亭之-中州派六十星系.txt").read()
-T = open(PAGED).read()
+# 全部路径相对项目根，原典目录可用环境变量覆盖。
+# 原典正文因著作权不随仓库分发，须使用者自备。
+ROOT = Path(__file__).resolve().parent.parent
+PAGED = Path(os.environ.get("ZIWEI_PAGED_TXT", "/tmp/corpus_paged.txt"))
+IDX_FILE = Path(os.environ.get("ZIWEI_PAGE_INDEX", "/tmp/page_index.json"))
+
+if not PAGED.exists() or not IDX_FILE.exists():
+    sys.exit(
+        f"页码语料未生成：{PAGED} / {IDX_FILE}\n"
+        "请先运行 scripts/page_index.py（需本地原典 DOCX）。"
+    )
+
+IDX = json.loads(IDX_FILE.read_text())["index"]
+T = PAGED.read_text()
+
+_LIUSHI = Path(
+    os.environ.get(
+        "ZIWEI_LIUSHI_TXT",
+        ROOT / "data" / "originals" / "王亭之-中州派六十星系.txt",
+    )
+)
+LIUSHI = _LIUSHI.read_text() if _LIUSHI.exists() else ""
 
 
 def pg(o):
@@ -116,8 +135,8 @@ result = {
                        "应在 L2 层提供可切换的化科口径 profile，而非单方面覆盖。",
     },
 }
-json.dump(result, open("__LOCAL_USER__/projects/ziwei-master/data/sihua_zhongzhou_candidates.json", "w"),
-          ensure_ascii=False, indent=2)
+_OUT = Path(os.environ.get("ZIWEI_SIHUA_OUT", ROOT / "data" / "sihua_zhongzhou_candidates.json"))
+_OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2))
 
 # ---- 5. 汇总 ----
 cnt = {}
