@@ -73,3 +73,10 @@ data/v6/meta/*.zst
 # 报告结论另存于 PUBLIC_GITHUB_RELEASE_CANDIDATE.md。
 reports/logs/*.log
 reports/logs/*.json
+
+# ── 公开发布副本：内部审查材料不入库（PUBLIC_GITHUB_04.2 §六）──
+review/
+# 审计与运行日志（必须保存在 Git 忽略目录，不得污染历史）
+*.log
+# 恢复 bundle
+*.bundle

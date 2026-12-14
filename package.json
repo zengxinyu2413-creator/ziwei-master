@@ -2,6 +2,7 @@
   "name": "ziwei-master",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Personal Zi Wei Dou Shu research tool — single-engine charting + v6.0 corpus research",
   "scripts": {

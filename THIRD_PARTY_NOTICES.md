@@ -60,10 +60,23 @@
 - `ziwei/algorithm.ts`、`constants.ts`、`types.ts` — 类型与常量参考
 
 **未被本项目引用但随上游一同保留的模块：**
-`nihai/`（《天纪》体系，非中州派，仅作研究资料，不参与正式推演）、
 `seo/`、`site.ts`、`patterns*.ts`、`heming-knowledge.ts`、`famous.ts`、
 `shier-shen.ts`、`yunxian-context.ts`、`db-analysis.ts`、`share.ts`、
 `school-config.ts`、`school-data.ts`、`school-tables.generated.ts`。
+
+### 已从公开副本移除：`vendor/renhuai-lib/nihai/`
+
+| 项 | 内容 |
+|---|---|
+| 上游路径 | `Renhuai123/ziwei-doushu` → `vendor/renhuai-lib/nihai/` |
+| 移除文件 | `diji.ts`、`index.ts`、`renji.ts`、`tianji.ts`、`types.ts`（共 5 个） |
+| 内容性质 | 倪海厦《天纪》体系笔记，非中州派理论 |
+| 移除原因 | 该材料为**非商业授权**内容，不满足公开发布条件 |
+| 依赖核查 | 已二次确认：静态 import / 动态加载 / 运行依赖**均为 0**；`vendor/renhuai-lib/` 根索引不导出该目录；排盘主干仅依赖 `ziwei/` 下模块 |
+| 影响面 | 排盘引擎、时间校正、四化规则、回归测试**均不受影响** |
+| 本地留存 | 原始私人项目 `~/projects/ziwei-master` 中该目录**完整保留**，仅公开副本移除 |
+
+> 本项目不因移除该目录而改变对上游其余模块的许可证义务。
 
 > 说明：`school-config.ts` 中的流派开关经本项目实测**对 `generateChart()`
 > 不生效**（详见 `docs/CALIBER.md`），故本项目不依赖该配置层。

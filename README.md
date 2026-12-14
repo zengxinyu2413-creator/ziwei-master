@@ -6,15 +6,32 @@
 
 ---
 
-## ⚠️ 授权状态 — 尚未确定
+## 版权及使用声明
 
-**本项目的自身许可证尚未由作者确定。**
+本仓库仅供公开查看。
 
-在作者明确指定之前：
+本项目中依法享有版权的原创代码及原创材料，其相关权利由各自权利人保留。
 
-- 不得视为 MIT / Apache-2.0 / GPL 或任何其他开源许可；
-- 默认保留所有权利（All rights reserved）；
-- 第三方组件的许可（MIT、CC BY 4.0）**照常有效**，见 `THIRD_PARTY_NOTICES.md`。
+除适用法律及 GitHub 服务条款允许的范围外，本仓库不授予任何一般性使用、复制、修改、分发、再许可或商业使用许可。
+
+第三方组件不受上述原创材料权利保留声明限制，继续适用各自原始许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+---
+
+### Copyright and Usage
+
+This repository is made publicly available for inspection.
+
+All rights in original copyrightable code and materials are reserved by their respective rights holders.
+
+Except as permitted by applicable law and GitHub's Terms of Service, no general license is granted to use, reproduce, modify, distribute, sublicense, or commercially exploit those materials.
+
+Third-party components remain governed by their respective licenses, as documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+> **本仓库不是开源项目。** 不设根目录 `LICENSE` 文件，亦不采用 MIT / Apache-2.0 / GPL
+> 或任何其他开源许可证。查看与 Fork 权限由 GitHub 服务条款提供，不构成额外授权。
 
 ---
 
@@ -172,14 +189,31 @@ ZIWEI_ORIGINALS_DIR=/你的/原典目录 npx tsx tests/sihua_source_evidence.tes
 
 ### v6.0 数据集（不入库）
 
-`Renhuai123/ziwei-doushu` release `v6.0-all-humanity`，CC BY 4.0，
-516,984 盘 / 678,799,992 段解读 / 60 分片。**需自行下载**至 `data/v6/`（已被 .gitignore 排除）。
+本项目使用了 紫微斗数全人类全生命周期开源数据集 v6.0（v6.0-all-humanity，516,984 张闭环命盘 / 678,799,992 段 13 维解读，1900–2099）
+来源：Ouranic（https://ouranic.cn / https://ouranic.ai）· https://github.com/Renhuai123/ziwei-doushu
+作者：王多鱼AI
+
+| 项 | 内容 |
+|---|---|
+| 版本 | `v6.0-all-humanity` |
+| 下载地址 | https://github.com/Renhuai123/ziwei-doushu/releases/tag/v6.0-all-humanity |
+| 许可证 | CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/ |
+| 规模 | 516,984 盘 / 678,799,992 段解读 / 60 分片 / 约 30.16 GB 压缩 |
+
+数据集适用 **CC BY 4.0**，**不适用**本仓库对自有原创代码的权利保留声明。
+完整来源、转换方式、口径差异与引文边界见 [DATASET_SOURCES.md](DATASET_SOURCES.md)。
+
+**需自行下载**至 `data/v6/`（已被 `.gitignore` 排除，仓库不含原始数据）
 
 查询接口：
 
 ```bash
-python3 scripts/query_v6.py --date 1924-02-05 --hour 0 --gender male --list-sections
+python3 scripts/query_v6.py --date 2000-06-15 --hour 1 --gender male --list-sections
 ```
+
+> **引文说明：** 数据集内引用的倪海厦《天纪》原话属原权利人著作权
+> （CC BY-NC-SA 4.0），**不在**数据集一般授权范围内。本项目不单独成批使用，
+> 对应材料已从公开副本移除。
 
 ### 原典（不入库）
 
@@ -222,4 +256,8 @@ docs/         架构与口径文档
 
 ## 许可证
 
-本项目自身许可**待定**。第三方许可见 `THIRD_PARTY_NOTICES.md`。
+本仓库**不授予开源许可**，具体见文首《版权及使用声明》。本项目自有代码与材料保留所有权利；
+第三方组件继续适用各自原始许可证，完整清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；
+数据集署名与许可见 [DATASET_SOURCES.md](DATASET_SOURCES.md)。
+`package.json` 的 `"license": "UNLICENSED"` 仅表示本项目自身未采用任何开源许可证，
+**不改变**任何第三方组件的原始许可证。

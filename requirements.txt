@@ -1,0 +1,24 @@
+# ziwei-master 公开副本 — Python 依赖
+#
+# 本项目 Python 脚本仅有一个第三方依赖：zstandard（v6.0 分片解压所需）。
+# 其余全部使用 Python 标准库（sqlite3 / json / hashlib / argparse / pathlib 等）。
+#
+# 安装：
+#   python3 -m pip install -r requirements.txt
+#
+# 若环境已存在 system 级 zstandard 且版本满足，可跳过安装。
+# 本项目不锁定到补丁号的严格版本，以降低平台兼容风险；
+# 建议 >= 0.22（zstd 1.5.x 绑定），实测通过版本见下。
+
+zstandard>=0.22,<0.27   # 实测通过：0.26.0（zstd 1.5.7 绑定）
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 恢复说明（recovery notes）
+# ─────────────────────────────────────────────────────────────────────────────
+# Node.js 侧依赖不使用 requirements.txt，请用：
+#   npm ci
+#
+# Python 侧依赖极少且均为可选研究脚本使用；M1 排盘与 CLI 功能
+# 不依赖任何 Python 第三方库。
+#
+# 依赖升级时须重新运行 scripts/run_regression.sh 与 ingest_v6.py 单分片测试。

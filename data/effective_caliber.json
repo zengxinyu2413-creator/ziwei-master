@@ -196,7 +196,7 @@
       "effective": "iztro 内置安星规则（火铃按年支三合起、天马按三合、地空劫按年支）",
       "code_path": "iztro 内核；generateChart 无相关开关生效",
       "status": "VERIFIED",
-      "evidence": "2000-06-15 午时实测：火星→夫妻(申)、铃星→命宫(戌)、天马→夫妻(申)、地空→迁移(辰)、地劫→财帛(午)",
+      "evidence": "SYNTHETIC_TEST 基准盘 2000-06-15 丑时（虚构，非真实命例）实测：火星→命宫(辰)、铃星→财帛(子)、天马→夫妻(寅)、地空→仆役(酉)、地劫→子女(丑)",
       "zhongzhou_status": "PENDING_ORIGINAL_VERIFY",
       "note": "安星结果确定可复现；是否符合王亭之『火铃起例』『截空旬空』口径未核验"
     },
