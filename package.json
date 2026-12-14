@@ -1,0 +1,17 @@
+{
+  "name": "ziwei-master",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal Zi Wei Dou Shu research tool — single-engine charting + v6.0 corpus research",
+  "scripts": {
+    "engine": "node src/cli.mjs"
+  },
+  "dependencies": {
+    "iztro": "2.6.5",
+    "lunar-javascript": "^1.7.3"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

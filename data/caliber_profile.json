@@ -1,0 +1,88 @@
+{
+  "schema": "ziwei-master/caliber_profile@1.0",
+  "generated": "2026-12-14",
+  "note": "正式口径（A 轨）与 v6.0 数据口径（B 轨）的排盘口径登记表。任何与 track_b 不一致的条目，在 B 轨引用时必须降级为 PARTIAL_MATCH / CONFLICT。",
+
+  "track_a": {
+    "id": "renhuai-mainline-v3.1",
+    "label": "唯一正式排盘口径（中州派/王亭之受约束推演）",
+    "engine": "renhuai-lib generateChart (vendor) / iztro@2.6.5 内核",
+    "engine_commit": "renhuai123/ziwei-doushu 5f124e8 (lib/ziwei)",
+    "iztro_version": "2.6.5",
+    "theory_source": "王亭之 中州派（原典待导入核验）",
+    "status": "PENDING_ORIGINAL_VERIFY",
+    "config": {
+      "algorithm": "zhongzhou",
+      "mutagens_by_school": "中州派四化表（school-config.ts）",
+      "brightness_school": "ZZ (中州派 5 档)",
+      "yearDivide": "农历正月初一",
+      "horoscopeDivide": "按大限宫位交接",
+      "ageDivide": "虚岁",
+      "dayDivide": "子时换日 (晚子时归次日)",
+      "fixLeap": "月中分界 split（闰月十五前归本月，十六起归下月）",
+      "trueSolarTime": "真太阳时校正 + 中国历史夏令时"
+    }
+  },
+
+  "track_b": {
+    "id": "v6.0-all-humanity",
+    "label": "v6.0 全生命周期数据集排盘口径（倪海厦《天纪》体系）",
+    "engine": "renhuai123/ziwei-doushu 商业版排盘引擎",
+    "chart_key_format": "{jz:02d}-{lm:02d}-{ld:02d}-{hourIndex}-{gender}",
+    "chart_key_example": "06-04-21-6-male",
+    "resolution": {
+      "solar_map": "data/v6/meta/solar-to-universal-1900-2099.jsonl.zst",
+      "solar_map_rows": 73049,
+      "jz_range": "0-59 (60 甲子分片)",
+      "date_range": "1900-01-01 ~ 2099-12-31"
+    },
+    "payload": {
+      "format": "JSONL, 每条 = 一张完整命盘生命周期",
+      "compression": "zstd (window 2^27, 需 max_window_size=2^31)",
+      "avg_row_bytes": 1385506,
+      "top_keys": ["k","jz","jzName","lm","ld","h","g","refSolar","wxj","mingBranch","shenBranch","ms","natal","daxian","liunian","flow12"],
+      "natal_sections": ["overview","personality","love","career","wealth","health","family","children","move","friends","home","spirit","parents"],
+      "daxian_count": 10,
+      "liunian_count": 90,
+      "flow12_count": 12
+    },
+    "dataset_scope": {
+      "unique_charts": 516984,
+      "interpretation_paragraphs": 678799992,
+      "shards": 60,
+      "compressed_total": "~30.16GB",
+      "raw_total": "~1.79TB",
+      "source_notes": "倪海厦《天纪》紫微斗数 17 集学习笔记，613 块 26337 条说法；Astra 18412 / Kimi 3874 / DeepSeek 1426 / 复核 2625"
+    }
+  },
+
+  "diff_items": [
+    {"id":"D01","item":"十天干四化","track_a":"中州派表","track_b":"倪海厦/斗数全书表","impact":"HIGH","affected":["本命四化","大限四化","流年四化"]},
+    {"id":"D02","item":"戊干四化（贪狼禄/太阴权/太阳科/天机忌）","track_a":"待原典核验","track_b":"跟随斗数全书","impact":"HIGH","affected":["戊年生人全部四化"]},
+    {"id":"D03","item":"庚干四化（太阳禄/武曲权/天府科/天同忌）","track_a":"待原典核验","track_b":"太阳禄/武曲权/太阴科/天同忌","impact":"HIGH","affected":["庚年生人科星归属"]},
+    {"id":"D04","item":"壬干四化（天梁禄/紫微权/天府科/武曲忌）","track_a":"待原典核验","track_b":"跟随斗数全书","impact":"HIGH","affected":["壬年生人全部四化"]},
+    {"id":"D05","item":"闰月处理","track_a":"月中分界 split","track_b":"split","impact":"HIGH","affected":["闰月生人命宫","月系星"]},
+    {"id":"D06","item":"早晚子时","track_a":"晚子时归次日","track_b":"晚子时归次日","impact":"HIGH","affected":["子时生人日柱","命宫"]},
+    {"id":"D07","item":"真太阳时","track_a":"经度+均时差+夏令时","track_b":"生成口径未明示","impact":"HIGH","affected":["全盘（时辰变化即换盘）"]},
+    {"id":"D08","item":"火铃安星起点","track_a":"school-tables.generated.ts","track_b":"同源（实测 26/26 一致）","impact":"MEDIUM","affected":["火星铃星落宫"]},
+    {"id":"D09","item":"天马","track_a":"三合局起法","track_b":"三合局起法","impact":"MEDIUM","affected":["天马落宫"]},
+    {"id":"D10","item":"截空/旬空","track_a":"正副双星 v2","track_b":"正副双星","impact":"MEDIUM","affected":["空曜落宫"]},
+    {"id":"D11","item":"星曜亮度","track_a":"中州派 ZZ 5 档","track_b":"斗数全书 QS 7 档","impact":"HIGH","affected":["全部星曜亮度断语"]},
+    {"id":"D12","item":"大限起运","track_a":"按宫位虚岁","track_b":"按宫位虚岁","impact":"HIGH","affected":["大限区间"]},
+    {"id":"D13","item":"流年分界","track_a":"农历正月初一","track_b":"农历正月初一","impact":"HIGH","affected":["流年区间"]}
+  ],
+
+  "match_status_legend": {
+    "MATCH": "相关口径已确认一致（不代表结论已通过中州派原典核验）",
+    "PARTIAL_MATCH": "部分一致，仅供有限参考",
+    "CONFLICT": "存在已知冲突，不得作为正式结论依据",
+    "UNKNOWN": "依赖条件或生成口径不明，不得作为正式结论依据"
+  },
+
+  "gate_rules": {
+    "HIGH_impact_conflict": "整盘 B 轨降级为 PARTIAL_MATCH，仅作遗漏提示，不得引入正式结论",
+    "D11_brightness_conflict": "B 轨亮度类断语一律标记 CONFLICT（口径不同，非对错）",
+    "D03_geng_ke": "庚年生人 B 轨『太阴科』与 A 轨『天府科』冲突 → 该条四化断语 CONFLICT",
+    "unknown_caliber": "无法从源码或数据确认者，保持 UNKNOWN，不推断"
+  }
+}

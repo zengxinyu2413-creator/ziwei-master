@@ -1,0 +1,6 @@
+node_modules/
+data/v6/shards/
+data/v6/db/
+.tmp/
+*.log
+.DS_Store
