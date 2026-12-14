@@ -53,13 +53,19 @@ def classify(stem: str, text: str = '') -> dict:
     overall = 'MATCH'
 
     sh = sihua_status(stem)
-    has_sihua = bool(SECTION_TRIGGERS['sihua'].search(text)) if text else True
-    if has_sihua:
-        if sh == 'CONFLICT':
-            reasons.append(f'D01/D02-D04 四化：{stem}干 A轨与B轨不一致（庚干科星：A天府 / B太阴）')
-            overall = 'CONFLICT'
-        else:
-            reasons.append(f'D01 四化：{stem}干两轨一致')
+
+    # 安全修复（PUBLIC_GITHUB_03_FINAL）：
+    # 原实现用「文本是否出现四化关键词」决定是否检查四化差异，
+    # 导致不含「化禄/化权」等字样的文本在庚干一律以 MATCH 放行 —— 
+    # 但庚干 A/B 两轨科星本就冲突（A 天府 / B 太阴），
+    # 任何庚年命盘的本命、大限、流年解读都潜在受影响，
+    # 不能因为文字表面没提到「化」就当作无冲突。
+    # 因此：四化口径冲突与文本内容无关，必须无条件传播。
+    if sh == 'CONFLICT':
+        reasons.append(f'D01/D02-D04 四化：{stem}干 A轨与B轨不一致（庚干科星：A天府 / B太阴）')
+        overall = 'CONFLICT'
+    else:
+        reasons.append(f'D01 四化：{stem}干两轨一致')
 
     # D11 亮度：两轨流派不同（ZZ 5 档 vs QS 7 档）→ 凡涉及亮度描写一律降级
     if text and SECTION_TRIGGERS['brightness'].search(text):
