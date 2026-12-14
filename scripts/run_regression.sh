@@ -82,10 +82,22 @@ run_case() {
   emit "EXIT   : $rc"
 
   # 断言检查
+  # 支持两种形式：
+  #   1) 普通字符串                 → 输出须包含该串
+  #   2) "A_OR_B_OR_..." 约定        → 输出须包含其中任一子串
   local assert_ok=1
   local assert_msg="-"
   if [ "$expect_contains" != "-" ]; then
-    if printf '%s' "$body" | grep -qF -- "$expect_contains"; then
+    if [ "$expect_contains" = "NOT_INGESTED_OR_DB_MISSING" ]; then
+      if printf '%s' "$body" | grep -qF -- "NOT_INGESTED" \
+      || printf '%s' "$body" | grep -qF -- "db missing"; then
+        assert_ok=1
+        assert_msg="满足（含 NOT_INGESTED 或 db missing）"
+      else
+        assert_ok=0
+        assert_msg="不满足（既无 NOT_INGESTED 也无 db missing）"
+      fi
+    elif printf '%s' "$body" | grep -qF -- "$expect_contains"; then
       assert_ok=1
       assert_msg="满足（含 '$expect_contains'）"
     else
@@ -104,7 +116,7 @@ run_case() {
     else
       verdict="FAIL"
       N_FAIL=$((N_FAIL + 1))
-      emit "        ↑ 本应失败却成功（rc=$rc），属严重问题"
+      emit "        ↑ 本应失败却成功（rc=${rc}），属严重问题"
     fi
   else
     if [ "$rc" -eq 0 ] && [ "$assert_ok" -eq 1 ]; then
@@ -183,9 +195,12 @@ run_case "7/9" "CLI 排盘出盘" \
   npx tsx src/cli.mjs chart --date 2000-06-15 --hour 1 --gender male --longitude 120
 
 # 8. v6 查询：无数据必须明确失败，绝不能以 0 退出冒充成功
-#    两条降级路径：缺 solar_map → rc=1 (db missing)；有映射未入库 → rc=2 (NOT_INGESTED)
+#    两条合法降级路径：
+#      a) 缺 solar_map          → rc=1，输出 "db missing"
+#      b) 有映射但分片未入库     → rc=2，输出 "NOT_INGESTED"
+#    判定规则：rc 必须非 0，且输出须含上述任一标志；rc=0 一律 FAIL。
 run_case "8/9" "v6 查询·无数据必须明确报错（rc 非 0）" \
-  expected_failure "NOT_INGESTED" \
+  expected_failure "NOT_INGESTED_OR_DB_MISSING" \
   python3 scripts/query_v6.py --date 2000-06-15 --hour 1 --gender male
 
 # 9. 审计规则静态审查（不含、不输出任何密钥正文）
