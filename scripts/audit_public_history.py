@@ -313,7 +313,7 @@ def main() -> int:
     print("═" * 60)
     print("Git 全历史 blob 内容安全审计")
     print("═" * 60)
-    print(f"仓库     : {ROOT}")
+    print(f"仓库     : {ROOT.name}（相对路径，避免泄漏本机绝对路径）")
     print(f"HEAD     : {head[:12]}")
     print(f"可达提交 : {commits}")
     print(f"refs     :")

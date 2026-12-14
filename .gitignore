@@ -67,3 +67,9 @@ PUBLIC_GITHUB_RELEASE_CANDIDATE.md
 
 # v6 索引文件（可从官方数据集重新生成）
 data/v6/meta/*.zst
+
+# ── 运行日志（含本机绝对路径与时间戳，属运行产物，不入库）──
+# 任何人可在本机重跑 scripts/run_regression.sh 与 scripts/audit_public_history.py 生成。
+# 报告结论另存于 PUBLIC_GITHUB_RELEASE_CANDIDATE.md。
+reports/logs/*.log
+reports/logs/*.json

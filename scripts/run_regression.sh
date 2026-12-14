@@ -134,7 +134,7 @@ run_case() {
 sep
 emit "ziwei-master 核心回归测试"
 sep
-emit "ROOT   : $ROOT"
+emit "ROOT   : $(basename "$ROOT")（相对路径，避免泄漏本机绝对路径）"
 emit "HEAD   : $(git rev-parse HEAD 2>/dev/null || echo '(无 git)')"
 emit "BRANCH : $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '-')"
 emit "DATE   : $(date '+%Y-%m-%d %H:%M:%S')"
@@ -207,7 +207,7 @@ emit ""
 
 if [ "$N_FAIL" -eq 0 ]; then
   emit "总判定：全部符合预期（PASS + EXPECTED_FAILURE = ${TOTAL} 项）"
-  emit "日志  ：$LOG"
+  emit "日志  ：reports/logs/$(basename "$LOG")"
   exit 0
 else
   emit "总判定：存在 $N_FAIL 项真实失败"
